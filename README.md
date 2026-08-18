@@ -47,7 +47,20 @@ For every photo in a folder, it creates a copy that is:
 | `Launch_GeoPhotoProcessor.bat` | Double-click launcher for Windows |
 | `README.md` | This document |
 
-## How to launch (graphical app)
+## Two ways to run
+
+### A) Standalone app — no Python needed (recommended)
+
+Download **`GeoPhotoProcessor.exe`** from the
+[**Releases**](https://github.com/HardyNk242/GeoPhoto-Processor/releases) page and
+double-click it. Python is embedded inside the executable — nothing to install.
+
+- The first launch takes a few seconds (the app unpacks itself once).
+- Windows SmartScreen may show *"Windows protected your PC"* because the file is
+  not code-signed. Click **More info → Run anyway**. This is normal for a small
+  independent tool.
+
+### B) From the Python source
 
 Double-click **`Launch_GeoPhotoProcessor.bat`**.
 
@@ -56,6 +69,12 @@ Double-click **`Launch_GeoPhotoProcessor.bat`**.
 - **Every run after that:** the app opens directly, with no console.
 
 For quick access: right-click the `.bat` → **Send to → Desktop (create shortcut)**.
+
+## Building the .exe yourself
+
+Run **`build_exe.bat`** (uses PyInstaller). Build with a **python.org** CPython,
+not Anaconda — Anaconda's tkinter does not bundle correctly. The result is
+`dist\GeoPhotoProcessor.exe`.
 
 ## Using the app
 
@@ -163,7 +182,22 @@ Pour chaque photo d'un dossier, il crée une copie qui est :
 | `Launch_GeoPhotoProcessor.bat` | Lanceur à double-cliquer sous Windows |
 | `README.md` | Ce document |
 
-## Comment lancer (application graphique)
+## Deux façons de lancer
+
+### A) Application autonome — sans Python (recommandé)
+
+Télécharger **`GeoPhotoProcessor.exe`** depuis la page
+[**Releases**](https://github.com/HardyNk242/GeoPhoto-Processor/releases) et
+double-cliquer dessus. Python est embarqué dans l'exécutable — rien à installer.
+
+- Le premier lancement prend quelques secondes (l'application se décompresse une
+  fois).
+- Windows SmartScreen peut afficher *« Windows a protégé votre ordinateur »* car
+  le fichier n'est pas signé numériquement. Cliquer sur **Informations
+  complémentaires → Exécuter quand même**. C'est normal pour un petit outil
+  indépendant.
+
+### B) Depuis les sources Python
 
 Double-cliquer sur **`Launch_GeoPhotoProcessor.bat`**.
 
@@ -175,6 +209,12 @@ Double-cliquer sur **`Launch_GeoPhotoProcessor.bat`**.
 
 Pour un accès rapide : clic droit sur le `.bat` → **Envoyer vers → Bureau
 (créer un raccourci)**.
+
+## Compiler le `.exe` soi-même
+
+Lancer **`build_exe.bat`** (utilise PyInstaller). Compiler avec un CPython de
+**python.org**, pas Anaconda — le tkinter d'Anaconda ne s'embarque pas
+correctement. Le résultat est `dist\GeoPhotoProcessor.exe`.
 
 ## Utiliser l'application
 

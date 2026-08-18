@@ -5,6 +5,13 @@ __pycache__/
 .venv/
 venv/
 
+# PyInstaller build output
+build/
+dist/
+*.spec
+app_icon_preview.png
+_dbg.py
+
 # Output produced by the tool
 Processed_*/
 
