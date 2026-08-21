@@ -258,41 +258,44 @@ class PositionGrid(tk.Frame):
 
 
 # --------------------------------------------------------------------------- #
-#  Segmented pill selector (a row of buttons bound to one variable)
+#  Horizontal slider (canvas based, drag the knob)
 # --------------------------------------------------------------------------- #
-class Segmented(tk.Frame):
-    def __init__(self, parent, var, options):
-        """options = list of (label, value) tuples; var holds the value."""
-        super().__init__(parent, bg=CARD)
-        self.var = var
-        self.cells = []
-        for i, (label, value) in enumerate(options):
-            cv = tk.Canvas(self, width=88, height=32, bg=CARD,
-                           highlightthickness=0, bd=0, cursor="hand2")
-            cv.grid(row=0, column=i, padx=(0 if i == 0 else 6, 0))
-            cv.bind("<Button-1>", lambda e, v=value: self.var.set(v))
-            self.cells.append((cv, label, value))
+class Slider(tk.Canvas):
+    PAD = 12
+    H = 30
+
+    def __init__(self, parent, var: tk.DoubleVar, lo, hi, on_change=None):
+        super().__init__(parent, height=self.H, bg=CARD,
+                         highlightthickness=0, bd=0, cursor="hand2")
+        self.var, self.lo, self.hi, self.on_change = var, lo, hi, on_change
+        self.bind("<Configure>", lambda e: self._draw())
+        self.bind("<Button-1>", self._set_from_x)
+        self.bind("<B1-Motion>", self._set_from_x)
         var.trace_add("write", lambda *_: self._draw())
-        self._draw()
 
     def _draw(self):
-        sel = self.var.get()
-        for cv, label, value in self.cells:
-            cv.delete("all")
-            on = abs(float(value) - float(sel)) < 1e-9 if _is_num(value) else value == sel
-            draw_round_rect(cv, 1, 1, 87, 31, 9,
-                            fill=BLUE if on else "#f4f6fa",
-                            outline=BLUE if on else "#d7deea", width=1)
-            cv.create_text(44, 16, text=label, fill="white" if on else INK,
-                           font=(FONT, 9, "bold" if on else "normal"))
+        self.delete("all")
+        w = self.winfo_width() or 300
+        cy = self.H // 2
+        x0, x1 = self.PAD, w - self.PAD
+        frac = (float(self.var.get()) - self.lo) / (self.hi - self.lo)
+        frac = max(0.0, min(1.0, frac))
+        kx = x0 + frac * (x1 - x0)
+        # track, filled part, knob
+        draw_round_rect(self, x0, cy - 3, x1, cy + 3, 3, fill="#dbe2ec", outline="")
+        if kx > x0:
+            draw_round_rect(self, x0, cy - 3, kx, cy + 3, 3, fill=BLUE, outline="")
+        self.create_oval(kx - 9, cy - 9, kx + 9, cy + 9, fill="white",
+                         outline=BLUE, width=2)
 
-
-def _is_num(v):
-    try:
-        float(v)
-        return True
-    except (TypeError, ValueError):
-        return False
+    def _set_from_x(self, e):
+        w = self.winfo_width() or 300
+        x0, x1 = self.PAD, w - self.PAD
+        frac = (e.x - x0) / max(1, (x1 - x0))
+        frac = max(0.0, min(1.0, frac))
+        self.var.set(round(self.lo + frac * (self.hi - self.lo), 4))
+        if self.on_change:
+            self.on_change()
 
 
 # --------------------------------------------------------------------------- #
@@ -555,14 +558,68 @@ class Application(tk.Tk):
         tk.Label(r1, text="px  (0 = original size)", bg=CARD, fg=MUTED,
                  font=(FONT, 9)).pack(side="left")
 
-        tk.Label(b, text="Watermark text size", bg=CARD, fg=MUTED,
-                 font=(FONT, 9)).pack(anchor="w", pady=(14, 4))
-        Segmented(b, self.v_wm_size,
-                  [("Small", 0.015), ("Medium", 0.022), ("Large", 0.030)]).pack(anchor="w")
+        head = tk.Frame(b, bg=CARD)
+        head.pack(fill="x", pady=(14, 2))
+        tk.Label(head, text="Watermark text size", bg=CARD, fg=MUTED,
+                 font=(FONT, 9)).pack(side="left")
+        self.lbl_wm = tk.Label(head, text="", bg=CARD, fg=BLUE, font=(FONT, 9, "bold"))
+        self.lbl_wm.pack(side="right")
+        Slider(b, self.v_wm_size, 0.008, 0.050).pack(fill="x")
 
         tk.Label(b, text="Copyright position", bg=CARD, fg=MUTED,
-                 font=(FONT, 9)).pack(anchor="w", pady=(14, 4))
+                 font=(FONT, 9)).pack(anchor="w", pady=(12, 4))
         PositionGrid(b, self.v_position).pack(anchor="w")
+
+        tk.Label(b, text="Live preview", bg=CARD, fg=MUTED,
+                 font=(FONT, 9)).pack(anchor="w", pady=(12, 4))
+        self.cv_wm_preview = tk.Canvas(b, height=150, bg=CARD,
+                                       highlightthickness=0, bd=0)
+        self.cv_wm_preview.pack(fill="x")
+        self.cv_wm_preview.bind("<Configure>", lambda e: self._draw_wm_preview())
+        for v in (self.v_wm_size, self.v_position, self.v_copyright):
+            v.trace_add("write", lambda *_: self._draw_wm_preview())
+        self._draw_wm_preview()
+
+    def _draw_wm_preview(self):
+        """Mock photo showing the watermark at the current size and corner."""
+        cv = getattr(self, "cv_wm_preview", None)
+        if cv is None:
+            return
+        ratio = float(self.v_wm_size.get())
+        if hasattr(self, "lbl_wm"):
+            self.lbl_wm.config(text=f"{ratio*100:.1f}% of width")
+
+        cv.delete("all")
+        W = cv.winfo_width() or 600
+        H = 150
+        # photo frame (landscape) centered in the canvas
+        pw = min(W - 4, int(H * 1.5))
+        px0 = (W - pw) // 2
+        py0, py1, px1 = 4, H - 4, (W - pw) // 2 + pw
+        draw_round_rect(cv, px0, py0, px1, py1, 8, fill="#8a99a8", outline="#6f7f8f")
+        # a simple "horizon" to suggest an outcrop/landscape
+        cv.create_rectangle(px0, (py0 + py1) // 2, px1, py1, fill="#9c8f79", outline="")
+
+        text = self.v_copyright.get() or engine.COPYRIGHT_DEFAUT
+        fpx = max(6, int(ratio * pw))              # same rule as the engine
+        f = tkfont.Font(family=FONT, size=-fpx, weight="bold")
+        tw = f.measure(text)
+        th = f.metrics("linespace")
+        pos = self.v_position.get()
+        pad = max(3, int(fpx * 0.30))
+        margin = max(4, int(pw * 0.012))
+        if pos.endswith("right"):
+            tx = px1 - tw - margin - pad
+        elif pos.endswith("center"):
+            tx = px0 + (pw - tw) // 2
+        else:
+            tx = px0 + margin + pad
+        ty = py0 + margin + pad if pos.startswith("top") else py1 - th - margin - pad
+        # translucent-looking band + shadow + white text (as the engine draws it)
+        draw_round_rect(cv, tx - pad, ty - pad, tx + tw + pad, ty + th + pad,
+                        max(2, pad // 2), fill="#2b2b2b", outline="")
+        cv.create_text(tx + 1, ty + 1, text=text, anchor="nw", fill="#111111", font=f)
+        cv.create_text(tx, ty, text=text, anchor="nw", fill="white", font=f)
 
     # ---- options card ---- #
     def _build_options_card(self, parent):
