@@ -318,8 +318,8 @@ def analyser_arguments() -> argparse.Namespace:
                    choices=["bottom-right", "bottom-left", "bottom-center",
                             "top-right", "top-left", "top-center"],
                    help="Copyright position (default: bottom-right)")
-    p.add_argument("--font-ratio", type=float, default=0.030,
-                   help="Text size as a fraction of the width (default: 0.030)")
+    p.add_argument("--font-ratio", type=float, default=0.015,
+                   help="Text size as a fraction of the width (default: 0.015)")
     p.add_argument("--opacity", type=int, default=200, help="Text opacity 0-255 (default: 200)")
     p.add_argument("--no-watermark", action="store_true", help="Do not burn the copyright")
     p.add_argument("-r", "--recursive", action="store_true", help="Include sub-folders")

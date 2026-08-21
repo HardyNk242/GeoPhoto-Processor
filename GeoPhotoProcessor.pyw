@@ -258,6 +258,44 @@ class PositionGrid(tk.Frame):
 
 
 # --------------------------------------------------------------------------- #
+#  Segmented pill selector (a row of buttons bound to one variable)
+# --------------------------------------------------------------------------- #
+class Segmented(tk.Frame):
+    def __init__(self, parent, var, options):
+        """options = list of (label, value) tuples; var holds the value."""
+        super().__init__(parent, bg=CARD)
+        self.var = var
+        self.cells = []
+        for i, (label, value) in enumerate(options):
+            cv = tk.Canvas(self, width=88, height=32, bg=CARD,
+                           highlightthickness=0, bd=0, cursor="hand2")
+            cv.grid(row=0, column=i, padx=(0 if i == 0 else 6, 0))
+            cv.bind("<Button-1>", lambda e, v=value: self.var.set(v))
+            self.cells.append((cv, label, value))
+        var.trace_add("write", lambda *_: self._draw())
+        self._draw()
+
+    def _draw(self):
+        sel = self.var.get()
+        for cv, label, value in self.cells:
+            cv.delete("all")
+            on = abs(float(value) - float(sel)) < 1e-9 if _is_num(value) else value == sel
+            draw_round_rect(cv, 1, 1, 87, 31, 9,
+                            fill=BLUE if on else "#f4f6fa",
+                            outline=BLUE if on else "#d7deea", width=1)
+            cv.create_text(44, 16, text=label, fill="white" if on else INK,
+                           font=(FONT, 9, "bold" if on else "normal"))
+
+
+def _is_num(v):
+    try:
+        float(v)
+        return True
+    except (TypeError, ValueError):
+        return False
+
+
+# --------------------------------------------------------------------------- #
 #  Rounded progress bar with alphanumeric feedback
 # --------------------------------------------------------------------------- #
 class ProgressBar(tk.Canvas):
@@ -320,6 +358,7 @@ class Application(tk.Tk):
         self.v_quality = tk.IntVar(value=85)
         self.v_size = tk.IntVar(value=2000)
         self.v_position = tk.StringVar(value="bottom-right")
+        self.v_wm_size = tk.DoubleVar(value=0.015)   # watermark text size (fraction of width)
         self.v_reduce = tk.BooleanVar(value=True)
         self.v_watermark = tk.BooleanVar(value=True)
         self.v_csv = tk.BooleanVar(value=True)
@@ -516,6 +555,11 @@ class Application(tk.Tk):
         tk.Label(r1, text="px  (0 = original size)", bg=CARD, fg=MUTED,
                  font=(FONT, 9)).pack(side="left")
 
+        tk.Label(b, text="Watermark text size", bg=CARD, fg=MUTED,
+                 font=(FONT, 9)).pack(anchor="w", pady=(14, 4))
+        Segmented(b, self.v_wm_size,
+                  [("Small", 0.015), ("Medium", 0.022), ("Large", 0.030)]).pack(anchor="w")
+
         tk.Label(b, text="Copyright position", bg=CARD, fg=MUTED,
                  font=(FONT, 9)).pack(anchor="w", pady=(14, 4))
         PositionGrid(b, self.v_position).pack(anchor="w")
@@ -670,7 +714,7 @@ class Application(tk.Tk):
             quality=max(1, min(95, self.v_quality.get())),
             max_size=self.v_size.get() if self.v_reduce.get() else 0,
             position=self.v_position.get(),
-            font_ratio=0.030,
+            font_ratio=self.v_wm_size.get(),
             opacity=200,
             no_watermark=not self.v_watermark.get(),
         )
